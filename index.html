@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
-<meta name="apple-mobile-web-app-title" content="Londres"><meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="Londres"><meta name="theme-color" content="#0f1115">
 <title>Londres Nouvel An</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -54,12 +54,35 @@ nav{border-top-color:#e8e5de}
 .step>div{flex:1;border-left:4px solid var(--c);padding:0 0 22px 14px}.step.walk>div{border-left-style:dotted}.step.end>div{padding-bottom:6px}
 .step p{margin:5px 0;font-size:14px}.step summary{font-size:13px;color:#777}.step ul{margin:6px 0;padding-left:18px;font-size:13px;color:#555}
 .badge{display:inline-block;background:var(--c);border-radius:6px;padding:4px 9px;font-size:13px;font-weight:600}.warn{color:#a85400}
-</style></head><body>
+main .cat{padding:17px 20px;margin-bottom:10px}h1{margin-top:8px}.sub{margin-bottom:22px}main .wide{margin-top:8px}
+input{display:block;width:100%;font-size:16px;padding:12px 16px;margin-bottom:14px;border:1px solid #e8e5de;border-radius:14px;background:#fff;color:#111}
+.tags em{display:inline-block;font-style:normal;font-size:11px;border-radius:6px;padding:2px 7px;margin:5px 5px 0 0}.tags .red{background:#fde8e8;color:#a11}.tags .amb{background:#fdf0d5;color:#8a5a00}
+.done summary{opacity:.45}.box{margin-top:16px;border-bottom:1px solid #e8e5de;padding:8px 0}.box summary{padding:6px 0;font-size:16px}.box p{font-size:14px}
+[hidden]{display:none!important}
+</style><style>body,.view,nav{background:#0f1115!important;color:#f2f2f2}nav,.card,.box,#chips{border-color:#252932!important}nav button.on,main #chips button.on{color:#fff!important}main #chips button.on{box-shadow:inset 0 -2px #e8c67a!important}
+main .cat,input,main button{background:#1a1d24!important;color:#f2f2f2!important;border-color:#2b303a!important}main button.go{background:#e8c67a!important;color:#111!important}main #chips button{background:none!important}h1,h2{color:#e8c67a}
+.view select,.view select option{background:#0f1115;color:#f2f2f2;border-color:#2b303a;color-scheme:dark}
+.card p,.step p,.step ul,.box p{color:#b4b7bf}.box a{color:#e8c67a}.badge{border:1px solid #ffffff55}.step.end{--c:#e8c67a!important}.warn{color:#f0b35a}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1a1d24;color:#f2f2f2}.leaflet-popup button{background:#e8c67a;color:#111;border-color:#e8c67a}
+#me{background:#1a1d24;color:#5aa0ff}.leaflet-control-attribution{background:#0f1115cc!important;color:#999}
+.leaflet-tile-pane{filter:brightness(.8) contrast(1.05)}
+.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style></head><body>
 <div id="map"></div><button id="me" aria-label="Ma position" onclick="locate()">◎</button><main>
 <section class="view on" id="v-home">
 <h1>Londres</h1><p class="sub">Nouvel An 2027</p>
 <div id="cats"></div>
+<button class="wide" onclick="goHotel()">Rentrer à l'hôtel</button>
 <button class="go wide" onclick="openCat('');tab('map')">Voir la carte</button>
+<details class="box" id="hbox"><summary>Mon hôtel</summary>
+<input id="pc" placeholder="Code postal de l'hôtel" autocapitalize="characters"><button onclick="hotelCode()">Enregistrer</button><button onclick="hotelHere()">J'y suis : utiliser ma position</button><p id="hstate"></p></details>
+<details class="box"><summary>Infos pratiques</summary>
+<p><b>Urgences</b> : <a href="tel:999">999</a> ou <a href="tel:112">112</a></p>
+<p><b>Métro et bus</b> : payez sans contact. Une carte ou un téléphone par personne, toujours le même.</p>
+<p><b>Métro</b> : validez à l'entrée et à la sortie. <b>Bus</b> : à la montée seulement, pas d'espèces.</p>
+<p><b>Prises</b> : type G, prévoyez un adaptateur.</p>
+<p><b>Heure</b> : une heure de moins qu'en France.</p>
+<p><b>Entrée au Royaume-Uni (Français)</b> : passeport valide et autorisation ETA à obtenir avant le départ.</p>
+<p><b>Circulation</b> : à gauche. Regardez à droite d'abord.</p></details>
 </section>
 <section class="view" id="v-route">
 <h2>Trajet</h2>
@@ -70,32 +93,33 @@ nav{border-top-color:#e8e5de}
 </section>
 <section class="view" id="v-list">
 <h2>Lieux</h2>
-<div id="chips"><button data-c="" onclick="filt('')">Tout</button><button data-c="f" onclick="filt('f')">Nourriture</button><button data-c="m" onclick="filt('m')">Musées</button><button data-c="a" onclick="filt('a')">Activités</button></div>
-<div id="list"></div>
-<p><small>Horaires relevés le 27 décembre 2026, à revérifier. Positions approximatives. Trajets : Powered by TfL Open Data.</small></p>
+<input id="q" type="search" placeholder="Rechercher un lieu" oninput="if(this.value)filt('');else apply()">
+<div id="chips"><button data-c="" onclick="filt('')">Tout</button><button data-c="f" onclick="filt('f')">Nourriture</button><button data-c="m" onclick="filt('m')">Musées</button><button data-c="n" onclick="filt('n')">Noël</button><button data-c="v" onclick="filt('v')">Vues et expériences</button><button data-c="b" onclick="filt('b')">Balades et monuments</button><button data-c="s" onclick="filt('s')">Shopping</button></div>
+<div><button id="bn" onclick="nearMe()">Autour de moi</button><button id="bf" onclick="onlyFav=!onlyFav;apply()">★ Favoris</button><button id="bt" onclick="todo=!todo;apply()">À visiter</button></div>
+<div id="list"></div><p id="none" hidden>Aucun lieu ne correspond.</p>
+<p><small>Horaires relevés les 27 et 28 décembre 2026, à revérifier. Positions approximatives. Trajets : Powered by TfL Open Data.</small></p>
 </section>
 </main>
 <nav><button data-v="home" class="on" onclick="tab('home')">Accueil</button><button data-v="map" onclick="tab('map')">Carte</button><button data-v="list" onclick="tab('list')">Lieux</button><button data-v="route" onclick="tab('route')">Trajet</button></nav>
 <script>
-const D=[{"c": "f", "n": "Borough Market", "t": "Marché gourmand", "i": "31 déc. 10h–15h, fermé le 1er janv.", "pts": [[51.5055, -0.091]], "chain": null}, {"c": "f", "n": "My Old Dutch", "t": "Restaurant de pancakes", "i": "Holborn ou Chelsea, à partager", "pts": [[51.5178, -0.1194, "Holborn"], [51.4878, -0.1686, "Chelsea"]], "chain": null}, {"c": "f", "n": "Beigel Bake", "t": "Boulangerie à bagels", "i": "159 Brick Lane, ouvert 24h/24", "pts": [[51.5245, -0.0717]], "chain": null}, {"c": "f", "n": "Bim's", "t": "Fast-food, burgers", "i": "Walthamstow, East Ham (loin du centre)", "pts": [[51.5828, -0.0318, "Walthamstow"], [51.5368, 0.0522, "East Ham"]], "chain": null}, {"c": "f", "n": "Chinatown", "t": "Quartier de restaurants", "i": "À côté de Leicester Square", "pts": [[51.5116, -0.1317]], "chain": null}, {"c": "f", "n": "Blank Street", "t": "Coffee shop", "i": "Plusieurs adresses", "pts": [], "chain": ["Blank Street"]}, {"c": "f", "n": "Tesco / Marks & Spencer", "t": "Supermarchés", "i": "1er janv. : Tesco ouvert, M&S fermé", "pts": [], "chain": ["Tesco", "Marks & Spencer|M&S"]}, {"c": "m", "n": "Natural History Museum", "t": "Musée d'histoire naturelle", "i": "South Kensington, 10h–17h50", "pts": [[51.4967, -0.1764]], "chain": null}, {"c": "m", "n": "Victoria and Albert (V&A)", "t": "Musée d'art et de design", "i": "South Kensington, 10h–17h45", "pts": [[51.4966, -0.1722]], "chain": null}, {"c": "m", "n": "Science Museum", "t": "Musée des sciences", "i": "South Kensington, 10h–18h, à réserver", "pts": [[51.4978, -0.1745]], "chain": null}, {"c": "m", "n": "Queen's House", "t": "Musée d'art", "i": "Greenwich, 10h–17h", "pts": [[51.4813, -0.0038]], "chain": null}, {"c": "a", "n": "Winter Wonderland", "t": "Fête foraine, marché de Noël", "i": "Hyde Park, jusqu'au 3 janv., à réserver", "pts": [[51.5074, -0.164]], "chain": null}, {"c": "a", "n": "Munich Looping", "t": "Montagnes russes", "i": "Dans Winter Wonderland, payant en plus", "pts": [[51.5064, -0.1622]], "chain": null}, {"c": "a", "n": "Somerset House", "t": "Patinoire", "i": "Jusqu'au 10 janv., 11 £ à 28,50 £", "pts": [[51.511, -0.1171]], "chain": null}, {"c": "a", "n": "Leicester Square", "t": "Marché de Noël, patinoire", "i": "Jusqu'au 3 janv., 10h–22h", "pts": [[51.5103, -0.1301]], "chain": null}, {"c": "a", "n": "Téléphérique IFS Cloud", "t": "Vue sur la Tamise", "i": "Greenwich, 1er janv. 9h–21h", "pts": [[51.4996, 0.0083]], "chain": null}, {"c": "a", "n": "Outernet", "t": "Écrans géants immersifs", "i": "Tottenham Court Road, gratuit", "pts": [[51.5159, -0.1299]], "chain": null}, {"c": "a", "n": "Portobello Road", "t": "Marché, Notting Hill", "i": "Le mieux : samedi 2 janvier", "pts": [[51.5156, -0.205]], "chain": null}, {"c": "a", "n": "Lancaster Road", "t": "Maisons colorées", "i": "Notting Hill", "pts": [[51.5171, -0.208]], "chain": null}, {"c": "a", "n": "Stanley et Lansdowne Crescent", "t": "Rues de maisons de luxe", "i": "Notting Hill", "pts": [[51.5122, -0.2062]], "chain": null}, {"c": "a", "n": "Notting Hill Bookshop", "t": "Librairie du film, souvenirs", "i": "13 Blenheim Crescent", "pts": [[51.5154, -0.2062]], "chain": null}, {"c": "a", "n": "Goodwin's Court", "t": "Ruelle façon Harry Potter", "i": "Covent Garden", "pts": [[51.5107, -0.1265]], "chain": null}, {"c": "a", "n": "Leadenhall Market", "t": "Halle victorienne", "i": "City, très joli", "pts": [[51.5128, -0.0835]], "chain": null}, {"c": "a", "n": "Southwark Cathedral", "t": "Cathédrale", "i": "À côté de Borough Market, gratuit", "pts": [[51.5061, -0.0897]], "chain": null}, {"c": "a", "n": "London Central Mosque", "t": "Mosquée", "i": "Regent's Park, tenue couvrante", "pts": [[51.5287, -0.1655]], "chain": null}, {"c": "a", "n": "TK Maxx", "t": "Marques à prix réduits", "i": "Plusieurs adresses", "pts": [], "chain": ["TK Maxx"]}, {"c": "a", "n": "Bond Street et Harrods", "t": "Boutiques de luxe", "i": "Mayfair et Knightsbridge", "pts": [[51.5119, -0.1441, "Bond Street"], [51.4994, -0.1633, "Harrods"]], "chain": null}],COL={f:'#c0552d',m:'#2f62a0',a:'#2f7a55'};
+const D=[{"num": 1, "c": "f", "n": "Borough Market", "t": "Marché gourmand", "i": "31 déc. 10h–15h, fermé le 1er janv.", "pts": [[51.5055, -0.091]], "chain": null}, {"num": 2, "c": "f", "n": "My Old Dutch", "t": "Restaurant de pancakes", "i": "Holborn, crêpes à partager · WC1V 6PS", "pts": [[51.5178, -0.1194]], "chain": null}, {"num": 3, "c": "f", "n": "Pastino", "t": "Pâtes fraîches pas chères", "i": "92 Tottenham Court Road · W1T 4BU", "pts": [[51.5222, -0.1357]], "chain": null}, {"num": 4, "c": "f", "n": "Beigel Bake et Brick Lane", "t": "Bagels et rue street art", "i": "159 Brick Lane, ouvert 24h/24", "pts": [[51.5245, -0.0717]], "chain": null}, {"num": 5, "c": "f", "n": "Chinatown", "t": "Quartier de restaurants", "i": "À côté de Leicester Square", "pts": [[51.5116, -0.1317]], "chain": null}, {"num": 6, "c": "f", "n": "Coq d'Argent", "t": "Restaurant chic, rooftop", "i": "Fermé pendant les fêtes, sauf le 31 au soir", "pts": [[51.5133, -0.0905]], "chain": null}, {"c": "f", "n": "Bim's", "t": "Fast-food, burgers", "i": "Walthamstow, East Ham (loin du centre) · 6A High Street, E17 7LD · 131 High Street North, E6 1HZ", "pts": [[51.5828, -0.0318, "Walthamstow"], [51.5368, 0.0522, "East Ham"]], "chain": null}, {"c": "f", "n": "Blank Street, Tesco, M&S", "t": "Café et supermarchés", "i": "Partout. 1er janv. : M&S fermé, Tesco ouvert", "pts": [], "chain": ["Blank Street", "Tesco", "Marks & Spencer|M&S"]}, {"num": 7, "c": "m", "n": "Natural History Museum", "t": "Histoire naturelle", "i": "10h–17h50", "pts": [[51.4967, -0.1764]], "chain": null}, {"num": 8, "c": "m", "n": "Science Museum", "t": "Sciences", "i": "10h–18h, billet gratuit à réserver", "pts": [[51.4978, -0.1745]], "chain": null}, {"num": 9, "c": "m", "n": "Victoria and Albert (V&A)", "t": "Art et design", "i": "10h–17h45", "pts": [[51.4966, -0.1722]], "chain": null}, {"num": 10, "c": "m", "n": "Wallace Collection", "t": "Art, dans un hôtel particulier", "i": "10h–17h, sans réservation", "pts": [[51.5175, -0.153]], "chain": null}, {"num": 11, "c": "m", "n": "National Maritime Museum", "t": "Histoire de la marine", "i": "Greenwich, 10h–17h", "pts": [[51.4809, -0.0055]], "chain": null}, {"num": 12, "c": "m", "n": "Queen's House", "t": "Art, maison royale", "i": "Greenwich, 10h–17h", "pts": [[51.4813, -0.0038]], "chain": null}, {"num": 13, "c": "n", "n": "Winter Wonderland", "t": "Fête foraine (Munich Looping)", "i": "Hyde Park, jusqu'au 3 janv., à réserver", "pts": [[51.5074, -0.164]], "chain": null}, {"num": 14, "c": "n", "n": "Leicester Square", "t": "Marché de Noël, patinoire", "i": "Jusqu'au 3 janv., 10h–22h", "pts": [[51.5103, -0.1301]], "chain": null}, {"num": 15, "c": "n", "n": "Somerset House", "t": "Patinoire", "i": "Jusqu'au 10 janv., 11 £ à 28,50 £", "pts": [[51.511, -0.1171]], "chain": null}, {"num": 16, "c": "n", "n": "Southbank Winter Market", "t": "Marché de Noël", "i": "Fermé 31 déc. et 1er janv., finit le 2 ou 3", "pts": [[51.5063, -0.1164]], "chain": null}, {"num": 17, "c": "v", "n": "The Lookout", "t": "Vue du 50e étage", "i": "Gratuit, à réserver", "pts": [[51.5145, -0.0825]], "chain": null}, {"num": 18, "c": "v", "n": "Garden at 120", "t": "Jardin sur un toit", "i": "Gratuit, fermé les jours fériés (1er janv.)", "pts": [[51.5118, -0.0803]], "chain": null}, {"num": 19, "c": "v", "n": "One New Change", "t": "Terrasse, vue sur St Paul's", "i": "Gratuit", "pts": [[51.5138, -0.0953]], "chain": null}, {"num": 20, "c": "v", "n": "Post Building", "t": "Jardin sur un toit", "i": "Gratuit, dès 10h, pièce d'identité avec photo · 110 New Oxford Street, WC1A 1BD (porte « Public Roof Garden »)", "pts": [[51.5172, -0.1254]], "chain": null}, {"num": 21, "c": "v", "n": "Barbican Conservatory", "t": "Serre tropicale", "i": "Gratuit. Travaux à partir de janvier 2027 : vérifiez sur le site du Barbican qu'elle est ouverte", "pts": [[51.5202, -0.0935]], "chain": null}, {"num": 22, "c": "v", "n": "Outernet", "t": "Écrans géants immersifs", "i": "Gratuit, Tottenham Court Road", "pts": [[51.5159, -0.1299]], "chain": null}, {"num": 23, "c": "v", "n": "Primrose Hill", "t": "Colline, coucher du soleil", "i": "Fermée du 30 déc. 20h au 1er janv. 6h", "pts": [[51.5396, -0.1606]], "chain": null}, {"num": 24, "c": "v", "n": "Téléphérique IFS Cloud", "t": "Vue sur la Tamise", "i": "1er janv. 9h–21h", "pts": [[51.4996, 0.0083]], "chain": null}, {"num": 25, "c": "b", "n": "Portobello Road", "t": "Marché, Notting Hill", "i": "Le mieux : samedi 2 janv. Pas le dimanche", "pts": [[51.5156, -0.205]], "chain": null}, {"num": 26, "c": "b", "n": "Lancaster Road", "t": "Maisons colorées", "i": "Notting Hill", "pts": [[51.5171, -0.208]], "chain": null}, {"num": 27, "c": "b", "n": "Stanley et Lansdowne Crescent", "t": "Maisons de luxe", "i": "Notting Hill", "pts": [[51.5122, -0.2062]], "chain": null}, {"num": 28, "c": "b", "n": "Camden Market", "t": "Marché alternatif, street food", "i": "Camden Town", "pts": [[51.5415, -0.1466]], "chain": null}, {"num": 29, "c": "b", "n": "Shoreditch", "t": "Quartier branché", "i": "Street art et boutiques", "pts": [[51.5245, -0.078]], "chain": null}, {"num": 30, "c": "b", "n": "Goodwin's Court", "t": "Ruelle façon Harry Potter", "i": "Covent Garden", "pts": [[51.5107, -0.1265]], "chain": null}, {"num": 31, "c": "b", "n": "Great Scotland Yard", "t": "Rue historique", "i": "Près de Trafalgar Square", "pts": [[51.5063, -0.1262]], "chain": null}, {"num": 32, "c": "b", "n": "Millennium Bridge", "t": "Pont piéton", "i": "Entre St Paul's et la Tate Modern", "pts": [[51.5095, -0.0985]], "chain": null}, {"num": 33, "c": "b", "n": "Leadenhall Market", "t": "Halle victorienne", "i": "City, très joli", "pts": [[51.5128, -0.0835]], "chain": null}, {"num": 34, "c": "b", "n": "Southwark Cathedral", "t": "Cathédrale", "i": "Gratuit, à côté de Borough Market", "pts": [[51.5061, -0.0897]], "chain": null}, {"num": 35, "c": "b", "n": "London Central Mosque", "t": "Mosquée", "i": "Regent's Park, tenue couvrante", "pts": [[51.5287, -0.1655]], "chain": null}, {"num": 36, "c": "b", "n": "Canary Wharf", "t": "Quartier d'affaires, gratte-ciel", "i": "Sur la route de Greenwich", "pts": [[51.5049, -0.0195]], "chain": null}, {"num": 37, "c": "b", "n": "Greenwich Park", "t": "Parc, vue sur Londres", "i": "Gratuit. L'Observatoire est fermé (travaux)", "pts": [[51.4769, -0.0005]], "chain": null}, {"num": 38, "c": "b", "n": "Greenwich Foot Tunnel", "t": "Tunnel piéton sous la Tamise", "i": "Gratuit, 24h/24, prévoir les escaliers", "pts": [[51.4832, -0.0097]], "chain": null}, {"num": 39, "c": "s", "n": "Notting Hill Bookshop", "t": "Librairie du film", "i": "13 Blenheim Crescent, sac souvenir", "pts": [[51.5154, -0.2062]], "chain": null}, {"num": 40, "c": "s", "n": "TK Maxx", "t": "Marques à prix réduits", "i": "120 Charing Cross Road · WC2H 0JR", "pts": [[51.5153, -0.1298]], "chain": null}, {"num": 41, "c": "s", "n": "Bond Street et Burberry", "t": "Boutiques de luxe, trench", "i": "21-23 New Bond Street", "pts": [[51.5103, -0.1415]], "chain": null}, {"num": 42, "c": "s", "n": "Harrods, Knightsbridge", "t": "Grand magasin de luxe", "i": "À pied de Hyde Park", "pts": [[51.4994, -0.1633]], "chain": null}, {"num": 43, "c": "s", "n": "Waterstones Greenwich", "t": "Librairie avec café à l'étage", "i": "Dimanche 11h–17h · 51 Greenwich Church Street, SE10 9BL", "pts": [[51.4813, -0.0092]], "chain": null}],COL={f:'#c0552d',m:'#2f62a0',n:'#b3263a',v:'#7a4fa3',b:'#2f7a55',s:'#a67c1a'};
 if(!window.L)document.getElementById('map').textContent='La carte ne se charge pas : vérifiez la connexion.';
 const map=L.map('map',{zoomControl:false}).setView([51.507,-0.13],12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const layer=L.layerGroup().addTo(map),found=L.layerGroup().addTo(map),line=L.layerGroup().addTo(map),stops=[];
 const $=id=>document.getElementById(id);
 function pin(c,t){return L.divIcon({className:'',html:`<div class="pin" style="background:${c}">${t}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}
-let n=0;
-D.forEach(d=>{if(d.pts.length){d.num=++n;d.marks=d.pts.map(p=>{const label=d.n+(p[2]?' ('+p[2]+')':'');const id=stops.push({label,ll:[p[0],p[1]]})-1;
-const m=L.marker([p[0],p[1]],{icon:pin(COL[d.c],d.num)}).bindPopup(`<b>${label}</b><br>${d.i}<br><button onclick="goTo(${id})">Itinéraire</button>`);return {m,id}})}});
+D.forEach(d=>{if(d.pts.length){d.marks=d.pts.map(p=>{const label=d.n+(p[2]?' ('+p[2]+')':'');const id=stops.push({label,ll:[p[0],p[1]]})-1;
+const m=L.marker([p[0],p[1]],{icon:pin(COL[d.c],d.num||'B')}).bindPopup(`<b>${label}</b><br>${d.i}<br><button onclick="goTo(${id})">Itinéraire</button>`);return {m,id}})}});
 function filt(c){document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));layer.clearLayers();found.clearLayers();$('list').innerHTML='';
-D.forEach((d,k)=>{if(c&&d.c!==c)return;const e=document.createElement('details');e.className='card';e.style.setProperty('--c',COL[d.c]);
-let h=`<summary><span class="num">${d.num||'★'}</span><span><b>${d.n}</b><small>${d.t}</small></span></summary><div class="body"><p>${d.i}</p>`;
-if(d.num){d.marks.forEach(x=>{x.m.addTo(layer);const s=d.pts.length>1?' '+stops[x.id].label.replace(d.n,''):'';h+=`<button onclick="show(${k},${x.id})">Voir${s}</button><button class="go" onclick="goTo(${x.id})">Y aller${s}</button>`})}
+D.forEach((d,k)=>{if(c&&d.c!==c)return;const e=document.createElement('details');e.className='card';e.dataset.k=k;e.style.setProperty('--c',COL[d.c]);
+let h=`<summary><span class="num">${d.num||'★'}</span><span><b>${d.n}</b><small>${d.t}<span class="dist"></span></small><span class="tags"></span></span></summary><div class="body"><p>${d.i}</p>`;
+if(d.marks){d.marks.forEach(x=>{x.m.addTo(layer);const s=d.pts.length>1?' '+stops[x.id].label.replace(d.n,''):'';h+=`<button onclick="show(${k},${x.id})">Voir${s}</button><button class="go" onclick="goTo(${x.id})">Y aller${s}</button>`})}
 else d.chain.forEach((q,j)=>h+=`<button onclick="near(${k},${j},this)">Trouver ${q.split('|')[0]} près du centre de la carte</button>`);
-e.innerHTML=h+'</div>';$('list').appendChild(e)})}
+e.innerHTML=h+'<div><button class="fav"></button><button class="seen"></button></div></div>';e.querySelector('.fav').onclick=()=>toggle('favs',d.n);e.querySelector('.seen').onclick=()=>toggle('seen',d.n);$('list').appendChild(e)});apply()}
 function tab(v){if(v==='map')setTimeout(()=>map.invalidateSize());document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('me').style.display=v==='map'?'':'none'}
 function openCat(c){filt(c);tab('list')}
-[['f','Nourriture'],['m','Musées'],['a','Activités']].forEach(([c,t])=>{const b=document.createElement('button');b.className='cat';b.style.setProperty('--c',COL[c]);b.innerHTML=`<i></i><span>${t}</span><small>${D.filter(d=>d.c===c).length}</small>`;b.onclick=()=>openCat(c);$('cats').appendChild(b)});
+[['f','Nourriture'],['m','Musées'],['n','Noël'],['v','Vues et expériences'],['b','Balades et monuments'],['s','Shopping']].forEach(([c,t])=>{const b=document.createElement('button');b.className='cat';b.style.setProperty('--c',COL[c]);b.innerHTML=`<i></i><span>${t}</span><small>${D.filter(d=>d.c===c).length}</small>`;b.onclick=()=>openCat(c);$('cats').appendChild(b)});
 function top_(){tab('map')}
 let me=null,dot,ring,watch=null,follow=false;
 function locate(){follow=true;if(me){map.setView(me,16);follow=false}if(watch!==null)return;
@@ -116,7 +140,7 @@ catch(e){alert('Recherche indisponible, réessayez dans un instant.')}btn.textCo
 function fill(){['from','to'].forEach(s=>{const v=$(s).value;$(s).innerHTML=(s==='from'?'<option value="me">📍 Ma position</option>':'')+stops.map((x,i)=>`<option value="${i}">${x.label}</option>`).join('');if(v!=='')$(s).value=v})}
 function goTo(id){fill();$('to').value=id;map.closePopup();tab('route');$('res').innerHTML='<p>Choisissez le départ, puis Transports ou À pied.</p>'}
 const here=()=>me?Promise.resolve(me):new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),no,{timeout:10000}):no());
-const LINES={bakerloo:'#B36305',central:'#E32017',circle:'#FFD300',district:'#00782A','hammersmith & city':'#F3A9BB',jubilee:'#A0A5A9',metropolitan:'#9B0056',northern:'#000000',piccadilly:'#003688',victoria:'#0098D4','waterloo & city':'#95CDBA',elizabeth:'#6950A1','elizabeth line':'#6950A1',dlr:'#00A4A7'};
+const LINES={bakerloo:'#B36305',central:'#E32017',circle:'#FFD300',district:'#00782A','hammersmith & city':'#F3A9BB',jubilee:'#A0A5A9',metropolitan:'#9B0056',northern:'#6e7074',piccadilly:'#003688',victoria:'#0098D4','waterloo & city':'#95CDBA',elizabeth:'#6950A1','elizabeth line':'#6950A1',dlr:'#00A4A7'};
 const MODES={tube:['Métro','#003688'],bus:['Bus','#DC241F'],dlr:['Train DLR','#00A4A7'],'elizabeth-line':['RER Elizabeth line','#6950A1'],overground:['Train Overground','#EE7C0E'],'national-rail':['Train','#555'],tram:['Tramway','#5A8A00'],'river-bus':['Bateau','#0077AD'],'cable-car':['Téléphérique','#C8102E'],'replacement-bus':['Bus de remplacement','#DC241F']};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stn=s=>esc(String(s??'').replace(/ (Underground|Rail|DLR) Station/g,'').replace(/, London.*$/,''));
@@ -148,6 +172,43 @@ const to=stops[$('to').value];endName=to.label;
 try{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${to.ll}`+(kind==='walking'?'?mode=walking':''));if(!r.ok)throw 0;
 journeys=(await r.json()).journeys.slice(0,3);if(!journeys.length)throw 0;pick(0)}
 catch(e){res.innerHTML='<p>Aucun trajet obtenu. Vérifiez la connexion, choisissez deux lieux différents et réessayez.</p>'}}
-filt('');$('me').style.display='none';fill();$('to').value=0;locate();follow=false;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let favs=store.get('favs',[]),seen=store.get('seen',[]),onlyFav=false,todo=false,nearSort=false;
+function london(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',weekday:'short',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{d:`${p.year}-${p.month}-${p.day}`,h:+p.hour,w:p.weekday}}
+function badges(n){const{d,h,w}=london(),b=[],red=t=>b.push(['red',t]),warn=t=>b.push(['amb',t]);
+const nye=d==='2026-12-31',ny=d==='2027-01-01';
+if(n==='Borough Market'){if(ny)red("Fermé aujourd'hui");if(nye)warn('10h–15h aujourd\'hui')}
+if(n==="Coq d'Argent"&&d>='2026-12-25'&&d<='2027-01-01'){if(nye)warn('Ouvert le soir seulement');else red('Fermé (fêtes)')}
+if(n==='Blank Street, Tesco, M&S'&&ny)warn('M&S fermé, Tesco ouvert');
+if(n==='Southbank Winter Market'){if(nye||ny)red("Fermé aujourd'hui");if(d>='2027-01-03')red('Terminé ou fin : à vérifier')}
+if(n==='Garden at 120'&&ny)red("Fermé aujourd'hui");
+if(n==='Primrose Hill'&&((d==='2026-12-30'&&h>=20)||nye||(ny&&h<6)))red('Fermé maintenant');
+if(n==='Portobello Road'&&w==='Sun')warn('Pas de marché le dimanche');
+if((n==='Winter Wonderland'||n==='Leicester Square')&&d>'2027-01-03')red('Terminé');
+if(n==='Somerset House'&&d>'2027-01-10')red('Patinoire terminée');
+if(['Winter Wonderland','Science Museum','The Lookout'].includes(n))warn('À réserver');
+if(n==='Barbican Conservatory')warn('Ouverture à vérifier');
+return b}
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function km(a,b){const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return 6371*Math.hypot(x,y)}
+function apply(){const q=norm($('q').value.trim()),list=$('list'),cards=[...list.querySelectorAll('.card')];let shown=0;
+cards.forEach(e=>{const d=D[e.dataset.k],f=favs.includes(d.n),v=seen.includes(d.n);
+e.querySelector('.tags').innerHTML=badges(d.n).map(([c,t])=>`<em class="${c}">${t}</em>`).join('');
+e.querySelector('.fav').textContent=f?'★ Favori':'☆ Favori';e.querySelector('.seen').textContent=v?'✓ Visité':'Marquer visité';e.classList.toggle('done',v);
+const km_=me&&d.pts.length?Math.min(...d.pts.map(p=>km(me,p))):null;e.km=km_??1e9;
+e.querySelector('.dist').textContent=nearSort&&km_!=null?' · '+(km_<1?Math.round(km_*1000)+' m':km_.toFixed(1)+' km'):'';
+e.hidden=(onlyFav&&!f)||(todo&&v)||(q&&!norm(d.n+' '+d.t+' '+d.i).includes(q));if(!e.hidden)shown++});
+cards.sort((a,b)=>nearSort?a.km-b.km:a.dataset.k-b.dataset.k).forEach(e=>list.appendChild(e));
+$('none').hidden=shown>0;$('bf').classList.toggle('go',onlyFav);$('bt').classList.toggle('go',todo);$('bn').classList.toggle('go',nearSort)}
+function toggle(key,name){const a=key==='favs'?favs:seen,i=a.indexOf(name);i<0?a.push(name):a.splice(i,1);store.set(key,a);apply()}
+function nearMe(){nearSort=!nearSort;if(nearSort&&!me){$('none').hidden=true;here().then(p=>{me=p;apply()},()=>{nearSort=false;alert('Autorisez la localisation pour trier par distance.');apply()});locate();follow=false}apply()}
+let hotel=store.get('hotel',null),hotelId=null;
+function addHotel(){if(!hotel)return;if(hotelId===null)hotelId=stops.push({label:'Mon hôtel',ll:hotel})-1;else stops[hotelId].ll=hotel;fill()}
+function saveHotel(v){hotel=v;store.set('hotel',v);addHotel();$('hstate').textContent='Hôtel enregistré ✓'}
+function hotelCode(){const v=$('pc').value.toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(v)){alert('Entrez un code postal britannique, par exemple W1T 4BU.');return}saveHotel(v)}
+function hotelHere(){here().then(saveHotel,()=>alert('Position indisponible : autorisez la localisation.'))}
+function goHotel(){if(!hotel){$('hbox').open=true;$('hbox').scrollIntoView();return}addHotel();goTo(hotelId);$('from').value='me';route('transit')}
+
+filt('');addHotel();if(hotel)$('hstate').textContent='Hôtel enregistré ✓';$('me').style.display='none';fill();$('to').value=0;locate();follow=false;
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script></body></html>
