@@ -49,6 +49,11 @@ main #chips button.on{color:#111;box-shadow:inset 0 -2px #111}
 .card summary small{display:block;font-size:13px;margin-top:2px}
 .body{padding:0 0 18px 44px}
 nav{border-top-color:#e8e5de}
+#res{background:none;padding:0}
+.step{display:flex;gap:12px}.step time{width:42px;flex:none;font-size:13px;color:#888;padding-top:2px}
+.step>div{flex:1;border-left:4px solid var(--c);padding:0 0 22px 14px}.step.walk>div{border-left-style:dotted}.step.end>div{padding-bottom:6px}
+.step p{margin:5px 0;font-size:14px}.step summary{font-size:13px;color:#777}.step ul{margin:6px 0;padding-left:18px;font-size:13px;color:#555}
+.badge{display:inline-block;background:var(--c);border-radius:6px;padding:4px 9px;font-size:13px;font-weight:600}.warn{color:#a85400}
 </style></head><body>
 <div id="map"></div><button id="me" aria-label="Ma position" onclick="locate()">◎</button><main>
 <section class="view on" id="v-home">
@@ -111,14 +116,37 @@ catch(e){alert('Recherche indisponible, réessayez dans un instant.')}btn.textCo
 function fill(){['from','to'].forEach(s=>{const v=$(s).value;$(s).innerHTML=(s==='from'?'<option value="me">📍 Ma position</option>':'')+stops.map((x,i)=>`<option value="${i}">${x.label}</option>`).join('');if(v!=='')$(s).value=v})}
 function goTo(id){fill();$('to').value=id;map.closePopup();tab('route');$('res').innerHTML='<p>Choisissez le départ, puis Transports ou À pied.</p>'}
 const here=()=>me?Promise.resolve(me):new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),no,{timeout:10000}):no());
+const LINES={bakerloo:'#B36305',central:'#E32017',circle:'#FFD300',district:'#00782A','hammersmith & city':'#F3A9BB',jubilee:'#A0A5A9',metropolitan:'#9B0056',northern:'#000000',piccadilly:'#003688',victoria:'#0098D4','waterloo & city':'#95CDBA',elizabeth:'#6950A1','elizabeth line':'#6950A1',dlr:'#00A4A7'};
+const MODES={tube:['Métro','#003688'],bus:['Bus','#DC241F'],dlr:['Train DLR','#00A4A7'],'elizabeth-line':['RER Elizabeth line','#6950A1'],overground:['Train Overground','#EE7C0E'],'national-rail':['Train','#555'],tram:['Tramway','#5A8A00'],'river-bus':['Bateau','#0077AD'],'cable-car':['Téléphérique','#C8102E'],'replacement-bus':['Bus de remplacement','#DC241F']};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stn=s=>esc(String(s??'').replace(/ (Underground|Rail|DLR) Station/g,'').replace(/, London.*$/,''));
+const hm=s=>s?s.slice(11,16):'';
+let journeys=[],endName='';
+function legHTML(l,last){const mode=l.mode.id||l.mode.name,dur=`${l.duration} min`;
+if(mode==='walking')return `<div class="step walk" style="--c:#bbb"><time>${hm(l.departureTime)}</time><div><b>Marcher ${dur}</b>${l.distance?` · ${Math.round(l.distance)} m`:''}<p>jusqu'à ${last?esc(endName):stn(l.arrivalPoint.commonName)}</p></div></div>`;
+const o=(l.routeOptions||[])[0]||{},line=(o.lineIdentifier||{}).name||o.name||'',m=MODES[mode]||['Transport','#555'],c=LINES[line.toLowerCase()]||m[1];
+const dir=(o.directions||[]).map(stn).join(' ou ');const stops=((l.path||{}).stopPoints||[]).map(s=>stn(s.name));
+const plat=l.departurePoint.platformName;
+return `<div class="step" style="--c:${c}"><time>${hm(l.departureTime)}</time><div>
+<span class="badge" style="color:${c==='#FFD300'||c==='#F3A9BB'||c==='#95CDBA'?'#111':'#fff'}">${m[0]} ${esc(line)}</span>
+${dir?`<p>Direction <b>${dir}</b></p>`:''}
+<p>Montez à <b>${stn(l.departurePoint.commonName)}</b>${plat?` (quai ${esc(plat)})`:''}</p>
+${stops.length?`<details><summary>${stops.length} arrêt${stops.length>1?'s':''} · ${dur}</summary><ul>${stops.map(s=>`<li>${s}</li>`).join('')}</ul></details>`:`<p>${dur}</p>`}
+<p>Descendez à <b>${stn(l.arrivalPoint.commonName)}</b> à ${hm(l.arrivalTime)}</p>
+${l.isDisrupted?'<p class="warn">⚠ Perturbation signalée : vérifiez sur place.</p>':''}</div></div>`}
+function pick(i){const j=journeys[i];line.clearLayers();const all=[];
+j.legs.forEach(l=>{let pts=[];try{pts=JSON.parse(l.path.lineString)}catch(e){}if(!pts.length)return;const walk=(l.mode.id||l.mode.name)==='walking',o=(l.routeOptions||[])[0]||{},nm=((o.lineIdentifier||{}).name||'').toLowerCase();
+L.polyline(pts,{color:walk?'#555':LINES[nm]||(MODES[l.mode.id||l.mode.name]||[0,'#555'])[1],weight:5,dashArray:walk?'4 8':null}).addTo(line);all.push(...pts)});
+const opts=journeys.map((x,k)=>`<button class="${k===i?'go':''}" onclick="pick(${k})">${x.duration} min · ${hm(x.arrivalDateTime)}</button>`).join('');
+$('res').innerHTML=`<div>${opts}</div><p><b>${j.duration} min</b> · départ ${hm(j.startDateTime)}, arrivée ${hm(j.arrivalDateTime)} (heure de Londres)</p>${j.legs.map((l,k)=>legHTML(l,k===j.legs.length-1)).join('')}<div class="step end" style="--c:#111"><time>${hm(j.arrivalDateTime)}</time><div><b>${esc(endName)}</b></div></div><button onclick="showLine()">Voir sur la carte</button>`;
+routePts=all}
+let routePts=[];
+function showLine(){tab('map');setTimeout(()=>{if(routePts.length)map.fitBounds(routePts,{padding:[30,30]})},50)}
 async function route(kind){const res=$('res');res.innerHTML='<p>Calcul…</p>';line.clearLayers();let a;
 try{a=$('from').value==='me'?await here():stops[$('from').value].ll}catch(e){res.innerHTML='<p>Position indisponible : autorisez la localisation ou choisissez un lieu de départ.</p>';return}
-const b=stops[$('to').value].ll;
-try{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${b}`+(kind==='walking'?'?mode=walking':''));if(!r.ok)throw 0;
-const j=(await r.json()).journeys[0];let h=`<p><b>Environ ${j.duration} min</b> (départ maintenant)</p><ol>`,all=[];
-j.legs.forEach(l=>{h+=`<li>${l.instruction.summary} (${l.duration} min)</li>`;let pts=[];try{pts=JSON.parse(l.path.lineString)}catch(e){}
-if(pts.length){L.polyline(pts,{color:l.mode.name==='walking'?'#555':'#d6006d',weight:5,dashArray:l.mode.name==='walking'?'4 8':null}).addTo(line);all.push(...pts)}});
-res.innerHTML=h+'</ol><button onclick="top_()">Voir sur la carte</button>';if(all.length)map.fitBounds(all)}
+const to=stops[$('to').value];endName=to.label;
+try{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${to.ll}`+(kind==='walking'?'?mode=walking':''));if(!r.ok)throw 0;
+journeys=(await r.json()).journeys.slice(0,3);if(!journeys.length)throw 0;pick(0)}
 catch(e){res.innerHTML='<p>Aucun trajet obtenu. Vérifiez la connexion, choisissez deux lieux différents et réessayez.</p>'}}
 filt('');$('me').style.display='none';fill();$('to').value=0;locate();follow=false;
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
