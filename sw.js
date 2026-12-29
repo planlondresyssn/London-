@@ -1,4 +1,4 @@
 const F=['./','index.html','manifest.webmanifest','icon.png','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open('v2').then(c=>c.addAll(F)))});
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open('v3').then(c=>c.addAll(F)))});
 self.addEventListener('fetch',e=>{const u=e.request.url;if(e.request.method!=='GET'||!(u.startsWith(self.location.origin)||u.startsWith('https://unpkg.com/')||u.startsWith('https://tile.openstreetmap.org/')))return;
-e.respondWith(fetch(e.request).then(r=>{if(r.ok||r.type==='opaque'){const k=r.clone();caches.open('v2').then(c=>c.put(e.request,k))}return r}).catch(()=>caches.match(e.request)))});
+e.respondWith(fetch(e.request).then(r=>{if(r.ok||r.type==='opaque'){const k=r.clone();caches.open('v3').then(c=>c.put(e.request,k))}return r}).catch(()=>caches.match(e.request)))});
