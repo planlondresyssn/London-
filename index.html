@@ -66,10 +66,17 @@ main .cat,input,main button{background:#1a1d24!important;color:#f2f2f2!important
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1a1d24;color:#f2f2f2}.leaflet-popup button{background:#e8c67a;color:#111;border-color:#e8c67a}
 #me{background:#1a1d24;color:#5aa0ff}.leaflet-control-attribution{background:#0f1115cc!important;color:#999}
 .leaflet-tile-pane{filter:brightness(.8) contrast(1.05)}
-.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style></head><body>
+.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style><style>#meteo{display:flex;gap:14px;align-items:center;padding:14px 20px;margin-bottom:14px;border:1px solid #2b303a;border-radius:20px;font-size:15px}#meteo span{font-size:30px}#j1{margin:0 0 14px;border:1px solid #6b5220;border-radius:20px;padding:8px 18px;color:#f2f2f2}#j1 summary{color:#f5c66b}</style></head><body>
 <div id="map"></div><button id="me" aria-label="Ma position" onclick="locate()">◎</button><main>
 <section class="view on" id="v-home">
-<h1>Londres</h1><p class="sub">Nouvel An 2027</p>
+<h1>Londres</h1><p class="sub">1er au 3 janvier 2027</p>
+<div id="meteo" hidden></div>
+<details class="box" id="j1" open><summary>⚠ Points sensibles du 1er janvier</summary>
+<p><b>Fermé</b> : Borough Market, Southbank Winter Market, Garden at 120, M&amp;S (Tesco ouvert), Coq d'Argent. Primrose Hill jusqu'à 6h.</p>
+<p><b>Transports</b> : bus aux horaires du dimanche. Ligne Waterloo &amp; City fermée, coupures partielles sur la Piccadilly et l'Elizabeth line. Pas de trains à Charing Cross, Waterloo East et Cannon Street.</p>
+<p><b>Défilé</b> de 13h à 16h30, entre Piccadilly et Parliament Street : évitez de traverser ce secteur.</p>
+<p><b>Ouvert</b> : Natural History Museum 10h–17h50, Science Museum 10h–18h, V&amp;A 10h–17h45, Harrods 12h–21h, Téléphérique 9h–21h.</p>
+<p><small>Relevé le 29 décembre 2026. Vérifiez la veille sur <a href="https://tfl.gov.uk">tfl.gov.uk</a>.</small></p></details>
 <div id="cats"></div>
 <button class="wide" onclick="goHotel()">Rentrer à l'hôtel</button>
 <button class="go wide" onclick="openCat('');tab('map')">Voir la carte</button>
@@ -89,7 +96,7 @@ main .cat,input,main button{background:#1a1d24!important;color:#f2f2f2!important
 <label>Départ<select id="from"></select></label>
 <label>Arrivée<select id="to"></select></label>
 <button class="go" onclick="route('transit')">Transports</button><button class="go" onclick="route('walking')">À pied</button>
-<div id="res"></div>
+<p id="saved" class="warn"></p><div id="res"></div>
 </section>
 <section class="view" id="v-list">
 <h2>Lieux</h2>
@@ -169,9 +176,14 @@ function showLine(){tab('map');setTimeout(()=>{if(routePts.length)map.fitBounds(
 async function route(kind){const res=$('res');res.innerHTML='<p>Calcul…</p>';line.clearLayers();let a;
 try{a=$('from').value==='me'?await here():stops[$('from').value].ll}catch(e){res.innerHTML='<p>Position indisponible : autorisez la localisation ou choisissez un lieu de départ.</p>';return}
 const to=stops[$('to').value];endName=to.label;
+$('saved').textContent='';
 try{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${to.ll}`+(kind==='walking'?'?mode=walking':''));if(!r.ok)throw 0;
-journeys=(await r.json()).journeys.slice(0,3);if(!journeys.length)throw 0;pick(0)}
-catch(e){res.innerHTML='<p>Aucun trajet obtenu. Vérifiez la connexion, choisissez deux lieux différents et réessayez.</p>'}}
+journeys=(await r.json()).journeys.slice(0,3);if(!journeys.length)throw 0;pick(0);
+const t=store.get('trips',[]).filter(x=>!(x.kind===kind&&x.to===to.label&&km(x.a,a)<.4));t.unshift({kind,to:to.label,a,at:Date.now(),journeys});store.set('trips',t.slice(0,30));
+$('saved').textContent='✓ Enregistré pour le relire sans connexion'}
+catch(e){const s=store.get('trips',[]).find(x=>x.kind===kind&&x.to===to.label&&km(x.a,a)<.4);
+if(s){journeys=s.journeys;pick(0);$('saved').textContent='Hors ligne : trajet enregistré le '+new Date(s.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. Horaires non actualisés.';return}
+res.innerHTML='<p>Aucun trajet obtenu. Vérifiez la connexion, choisissez deux lieux différents et réessayez.</p>'}}
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let favs=store.get('favs',[]),seen=store.get('seen',[]),onlyFav=false,todo=false,nearSort=false;
 function london(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',weekday:'short',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{d:`${p.year}-${p.month}-${p.day}`,h:+p.hour,w:p.weekday}}
@@ -209,6 +221,12 @@ function hotelCode(){const v=$('pc').value.toUpperCase().replace(/\s/g,'');if(!/
 function hotelHere(){here().then(saveHotel,()=>alert('Position indisponible : autorisez la localisation.'))}
 function goHotel(){if(!hotel){$('hbox').open=true;$('hbox').scrollIntoView();return}addHotel();goTo(hotelId);$('from').value='me';route('transit')}
 
+const WX=c=>c===0?['☀️','Ciel dégagé']:c<=2?['🌤️','Peu nuageux']:c===3?['☁️','Couvert']:c<=48?['🌫️','Brouillard']:c<=67?['🌧️','Pluie']:c<=77?['❄️','Neige']:c<=82?['🌦️','Averses']:c<=86?['❄️','Averses de neige']:['⛈️','Orage'];
+function showWeather(w){if(!w)return;const i=w.d.time.indexOf(london().d);if(i<0){$('meteo').hidden=true;return}
+const[ic,t]=WX(w.d.weather_code[i]),r=w.d.precipitation_probability_max[i];$('meteo').hidden=false;
+$('meteo').innerHTML=`<span>${ic}</span><div><b>${Math.round(w.d.temperature_2m_min[i])}° à ${Math.round(w.d.temperature_2m_max[i])}°</b> · ${t}<br><small>Pluie : ${r} % · relevé à ${new Date(w.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}${r>=50?' · pensez aux musées':''}</small></div>`}
+async function weather(){showWeather(store.get('meteo',null));try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=51.507&longitude=-0.128&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FLondon&forecast_days=7');if(!r.ok)throw 0;const w={at:Date.now(),d:(await r.json()).daily};store.set('meteo',w);showWeather(w)}catch(e){}}
+weather();document.addEventListener('visibilitychange',()=>{if(!document.hidden)weather()});
 filt('');addHotel();if(hotel)$('hstate').textContent='Hôtel enregistré ✓';$('me').style.display='none';fill();$('to').value=0;locate();follow=false;
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script></body></html>
