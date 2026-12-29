@@ -80,6 +80,7 @@ main .cat,input,main button{background:#1a1d24!important;color:#f2f2f2!important
 <div id="cats"></div>
 <button class="wide" onclick="goHotel()">Rentrer à l'hôtel</button>
 <button class="go wide" onclick="openCat('');tab('map')">Voir la carte</button>
+<button class="wide" id="pbtn" onclick="prepare()">Préparer le hors ligne</button><p id="pstate"><small>Hôtel ↔ chaque lieu, à pied et en transports. En Wi-Fi, quelques minutes.</small></p>
 <details class="box" id="hbox"><summary>Mon hôtel</summary>
 <input id="pc" placeholder="Code postal de l'hôtel" autocapitalize="characters"><button onclick="hotelCode()">Enregistrer</button><button onclick="hotelHere()">J'y suis : utiliser ma position</button><p id="hstate"></p></details>
 <details class="box"><summary>Infos pratiques</summary>
@@ -116,7 +117,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribu
 const layer=L.layerGroup().addTo(map),found=L.layerGroup().addTo(map),line=L.layerGroup().addTo(map),stops=[];
 const $=id=>document.getElementById(id);
 function pin(c,t){return L.divIcon({className:'',html:`<div class="pin" style="background:${c}">${t}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}
-D.forEach(d=>{if(d.pts.length){d.marks=d.pts.map(p=>{const label=d.n+(p[2]?' ('+p[2]+')':'');const id=stops.push({label,ll:[p[0],p[1]]})-1;
+D.forEach(d=>{if(d.pts.length){d.marks=d.pts.map(p=>{const label=d.n+(p[2]?' ('+p[2]+')':'');const id=stops.push({label,ll:[p[0],p[1]],pack:true})-1;
 const m=L.marker([p[0],p[1]],{icon:pin(COL[d.c],d.num||'B')}).bindPopup(`<b>${label}</b><br>${d.i}<br><button onclick="goTo(${id})">Itinéraire</button>`);return {m,id}})}});
 function filt(c){document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));layer.clearLayers();found.clearLayers();$('list').innerHTML='';
 D.forEach((d,k)=>{if(c&&d.c!==c)return;const e=document.createElement('details');e.className='card';e.dataset.k=k;e.style.setProperty('--c',COL[d.c]);
@@ -185,6 +186,24 @@ const x=(await r.json()).routes[0],now=Date.now(),end=now+x.duration*1000,d=Math
 const steps=x.legs[0].steps.map(s=>({t:turn(s),m:s.distance})).filter(s=>s.t&&s.m>=5);
 return [{duration:d,startDateTime:lt(now),arrivalDateTime:lt(end),legs:[{mode:{id:'walking'},duration:d,distance:x.distance,departureTime:lt(now),arrivalPoint:{commonName:''},steps,
 path:{lineString:JSON.stringify(x.geometry.coordinates.map(c=>[c[1],c[0]]))}}]}]}
+const thin=s=>{try{const p=JSON.parse(s),n=Math.ceil(p.length/60)||1;return JSON.stringify(p.filter((_,i)=>i%n===0||i===p.length-1).map(c=>c.map(v=>+v.toFixed(5))))}catch(e){return '[]'}};
+function slim(j){const nm=x=>({commonName:x&&x.commonName,platformName:x&&x.platformName});
+return {duration:j.duration,startDateTime:j.startDateTime,arrivalDateTime:j.arrivalDateTime,legs:j.legs.map(l=>{const o=(l.routeOptions||[])[0];return {mode:{id:l.mode.id||l.mode.name},duration:l.duration,distance:l.distance,departureTime:l.departureTime,arrivalTime:l.arrivalTime,isDisrupted:l.isDisrupted,departurePoint:nm(l.departurePoint),arrivalPoint:nm(l.arrivalPoint),steps:l.steps,
+routeOptions:o?[{name:o.name,lineIdentifier:o.lineIdentifier&&{name:o.lineIdentifier.name},directions:o.directions}]:[],path:{lineString:thin(l.path&&l.path.lineString),stopPoints:((l.path||{}).stopPoints||[]).map(s=>({name:s.name}))}}})}}
+let packing=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchOne(kind,a,b){if(kind==='walking')return walk(a,b);const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${b}`);if(!r.ok)throw r.status;return (await r.json()).journeys.slice(0,1)}
+async function prepare(){const msg=t=>$('pstate').textContent=t;if(packing){packing=false;return}
+const hp=hotelPos();if(!hp){msg("Enregistrez d'abord votre hôtel (avec connexion).");$('hbox').open=true;return}
+const jobs=[];stops.forEach(s=>{if(!s.pack)return;for(const kind of ['walking','transit'])jobs.push({kind,to:s.label,a:hp,b:s.ll},{kind,to:'Mon hôtel',a:s.ll,b:hp})});
+let pack=store.get('pack',[]);const key=x=>x.kind+'|'+x.to+'|'+x.a;const have=new Set(pack.filter(x=>x.hotel===String(hp)).map(key));pack=pack.filter(x=>x.hotel===String(hp));
+let fail=0,done=0;packing=true;$('pbtn').textContent='Arrêter';let lock=null;try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+for(const j of jobs){if(!packing)break;
+if(!have.has(key(j))){try{const r=await fetchOne(j.kind,j.a,j.b);if(!r.length)throw 0;pack.push({kind:j.kind,to:j.to,a:j.a,hotel:String(hp),at:Date.now(),journeys:r.map(slim)});
+try{localStorage.setItem('pack',JSON.stringify(pack))}catch(e){pack.pop();msg('Mémoire du téléphone pleine pour cette application.');packing=false;break}}
+catch(e){fail++;if(e===429)await wait(20000);if(!navigator.onLine){msg('Connexion perdue. Touchez à nouveau pour reprendre.');packing=false;break}}await wait(window.PAUSE??1300)}
+done++;if(packing)msg(`${done} / ${jobs.length} trajets… gardez l'application ouverte.`)}
+if(lock)lock.release().catch(()=>{});$('pbtn').textContent='Préparer le hors ligne';
+if(done===jobs.length){msg(fail?`${jobs.length-fail} trajets enregistrés, ${fail} indisponibles. Touchez à nouveau pour réessayer.`:`✓ ${jobs.length} trajets prêts hors connexion.`)}packing=false}
 async function route(kind){const res=$('res');res.innerHTML='<p>Calcul…</p>';line.clearLayers();let a;
 try{a=$('from').value==='me'?await here():stops[$('from').value].ll}catch(e){res.innerHTML='<p>Position indisponible : autorisez la localisation ou choisissez un lieu de départ.</p>';return}
 const to=stops[$('to').value];endName=to.label;
@@ -195,7 +214,7 @@ else{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/
 if(!journeys.length)throw 0;pick(0);
 const t=store.get('trips',[]).filter(x=>!(x.kind===kind&&x.to===to.label&&km(x.a,a)<.4));t.unshift({kind,to:to.label,a,at:Date.now(),journeys});store.set('trips',t.slice(0,30));
 $('saved').textContent='✓ Enregistré pour le relire sans connexion'}
-catch(e){const s=store.get('trips',[]).find(x=>x.kind===kind&&x.to===to.label&&km(x.a,a)<.4);
+catch(e){const s=[...store.get('trips',[]),...store.get('pack',[])].find(x=>x.kind===kind&&x.to===to.label&&km(x.a,a)<.4);
 if(s){journeys=s.journeys;pick(0);$('saved').textContent='Hors ligne : trajet enregistré le '+new Date(s.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. Horaires non actualisés.';return}
 res.innerHTML='<p>Aucun trajet obtenu. Vérifiez la connexion, choisissez deux lieux différents et réessayez.</p>'}}
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
