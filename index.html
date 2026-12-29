@@ -66,7 +66,7 @@ main .cat,input,main button{background:#1a1d24!important;color:#f2f2f2!important
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1a1d24;color:#f2f2f2}.leaflet-popup button{background:#e8c67a;color:#111;border-color:#e8c67a}
 #me{background:#1a1d24;color:#5aa0ff}.leaflet-control-attribution{background:#0f1115cc!important;color:#999}
 .leaflet-tile-pane{filter:brightness(.8) contrast(1.05)}
-.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style><style>#meteo{display:flex;gap:14px;align-items:center;padding:14px 20px;margin-bottom:14px;border:1px solid #2b303a;border-radius:20px;font-size:15px}#meteo span{font-size:30px}#j1{margin:0 0 14px;border:1px solid #6b5220;border-radius:20px;padding:8px 18px;color:#f2f2f2}#j1 summary{color:#f5c66b}</style></head><body>
+.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style><style>#meteo{display:flex;gap:14px;align-items:center;padding:14px 20px;margin-bottom:14px;border:1px solid #2b303a;border-radius:20px;font-size:15px}#meteo span{font-size:30px}#j1{margin:0 0 14px;border:1px solid #6b5220;border-radius:20px;padding:8px 18px;color:#f2f2f2}#j1 summary{color:#f5c66b}.hotel{width:32px;height:32px;border-radius:9px;background:#ff2d95;border:3px solid #fff;color:#fff;font:bold 16px/26px system-ui;text-align:center;box-shadow:0 1px 6px #0008}</style></head><body>
 <div id="map"></div><button id="me" aria-label="Ma position" onclick="locate()">◎</button><main>
 <section class="view on" id="v-home">
 <h1>Londres</h1><p class="sub">1er au 3 janvier 2027</p>
@@ -215,8 +215,16 @@ $('none').hidden=shown>0;$('bf').classList.toggle('go',onlyFav);$('bt').classLis
 function toggle(key,name){const a=key==='favs'?favs:seen,i=a.indexOf(name);i<0?a.push(name):a.splice(i,1);store.set(key,a);apply()}
 function nearMe(){nearSort=!nearSort;if(nearSort&&!me){$('none').hidden=true;here().then(p=>{me=p;apply()},()=>{nearSort=false;alert('Autorisez la localisation pour trier par distance.');apply()});locate();follow=false}apply()}
 let hotel=store.get('hotel',null),hotelId=null;
-function addHotel(){if(!hotel)return;if(hotelId===null)hotelId=stops.push({label:'Mon hôtel',ll:hotel})-1;else stops[hotelId].ll=hotel;fill()}
-function saveHotel(v){hotel=v;store.set('hotel',v);addHotel();$('hstate').textContent='Hôtel enregistré ✓'}
+let hotelMark=null;
+function hotelPos(){if(Array.isArray(hotel))return hotel;const p=store.get('hotelPos',null);return p&&p.pc===hotel?p.ll:null}
+function addHotel(){if(!hotel)return;const ll=hotelPos()||hotel;if(hotelId===null)hotelId=stops.push({label:'Mon hôtel',ll})-1;else stops[hotelId].ll=ll;fill();drawHotel()}
+function drawHotel(){if(hotelMark){hotelMark.remove();hotelMark=null}const ll=hotelPos();if(!ll)return;
+hotelMark=L.marker(ll,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="hotel">H</div>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map).bindPopup(`<b>Mon hôtel</b><br><button onclick="goTo(${hotelId})">Itinéraire</button>`)}
+async function findHotel(){if(!hotel||hotelPos())return;const pc=hotel;
+try{const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc));if(r.status===404){if(hotel===pc)$('hstate').textContent='Code postal introuvable : vérifiez-le.';return}if(!r.ok)throw 0;
+const x=(await r.json()).result;if(hotel!==pc||x.latitude==null)return;store.set('hotelPos',{pc,ll:[x.latitude,x.longitude]});addHotel();$('hstate').textContent='Hôtel enregistré et placé sur la carte ✓'}
+catch(e){if(hotel===pc)$('hstate').textContent='Hôtel enregistré. Il sera placé sur la carte à la prochaine connexion.'}}
+function saveHotel(v){hotel=v;store.set('hotel',v);$('hstate').textContent='Hôtel enregistré ✓';addHotel();findHotel()}
 function hotelCode(){const v=$('pc').value.toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(v)){alert('Entrez un code postal britannique, par exemple W1T 4BU.');return}saveHotel(v)}
 function hotelHere(){here().then(saveHotel,()=>alert('Position indisponible : autorisez la localisation.'))}
 function goHotel(){if(!hotel){$('hbox').open=true;$('hbox').scrollIntoView();return}addHotel();goTo(hotelId);$('from').value='me';route('transit')}
@@ -227,6 +235,6 @@ const[ic,t]=WX(w.d.weather_code[i]),r=w.d.precipitation_probability_max[i];$('me
 $('meteo').innerHTML=`<span>${ic}</span><div><b>${Math.round(w.d.temperature_2m_min[i])}° à ${Math.round(w.d.temperature_2m_max[i])}°</b> · ${t}<br><small>Pluie : ${r} % · relevé à ${new Date(w.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}${r>=50?' · pensez aux musées':''}</small></div>`}
 async function weather(){showWeather(store.get('meteo',null));try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=51.507&longitude=-0.128&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FLondon&forecast_days=7');if(!r.ok)throw 0;const w={at:Date.now(),d:(await r.json()).daily};store.set('meteo',w);showWeather(w)}catch(e){}}
 weather();document.addEventListener('visibilitychange',()=>{if(!document.hidden)weather()});
-filt('');addHotel();if(hotel)$('hstate').textContent='Hôtel enregistré ✓';$('me').style.display='none';fill();$('to').value=0;locate();follow=false;
+filt('');addHotel();if(hotel)$('hstate').textContent='Hôtel enregistré ✓';findHotel();addEventListener('online',findHotel);$('me').style.display='none';fill();$('to').value=0;locate();follow=false;
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script></body></html>
