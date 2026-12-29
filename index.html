@@ -66,7 +66,7 @@ main .cat,input,main button{background:#1a1d24!important;color:#f2f2f2!important
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1a1d24;color:#f2f2f2}.leaflet-popup button{background:#e8c67a;color:#111;border-color:#e8c67a}
 #me{background:#1a1d24;color:#5aa0ff}.leaflet-control-attribution{background:#0f1115cc!important;color:#999}
 .leaflet-tile-pane{filter:brightness(.8) contrast(1.05)}
-.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style><style>#meteo{display:flex;gap:14px;align-items:center;padding:14px 20px;margin-bottom:14px;border:1px solid #2b303a;border-radius:20px;font-size:15px}#meteo span{font-size:30px}#j1{margin:0 0 14px;border:1px solid #6b5220;border-radius:20px;padding:8px 18px;color:#f2f2f2}#j1 summary{color:#f5c66b}.hotel{width:32px;height:32px;border-radius:9px;background:#ff2d95;border:3px solid #fff;color:#fff;font:bold 16px/26px system-ui;text-align:center;box-shadow:0 1px 6px #0008}</style></head><body>
+.tags .red{background:#45191d;color:#ff9a9a}.tags .amb{background:#3d2e0e;color:#f5c66b}</style><style>#meteo{display:flex;gap:14px;align-items:center;padding:14px 20px;margin-bottom:14px;border:1px solid #2b303a;border-radius:20px;font-size:15px}#meteo span{font-size:30px}#j1{margin:0 0 14px;border:1px solid #6b5220;border-radius:20px;padding:8px 18px;color:#f2f2f2}#j1 summary{color:#f5c66b}.hotel{width:32px;height:32px;border-radius:9px;background:#ff2d95;border:3px solid #fff;color:#fff;font:bold 16px/26px system-ui;text-align:center;box-shadow:0 1px 6px #0008}.step a{color:#e8c67a}</style></head><body>
 <div id="map"></div><button id="me" aria-label="Ma position" onclick="locate()">◎</button><main>
 <section class="view on" id="v-home">
 <h1>Londres</h1><p class="sub">1er au 3 janvier 2027</p>
@@ -154,7 +154,7 @@ const stn=s=>esc(String(s??'').replace(/ (Underground|Rail|DLR) Station/g,'').re
 const hm=s=>s?s.slice(11,16):'';
 let journeys=[],endName='';
 function legHTML(l,last){const mode=l.mode.id||l.mode.name,dur=`${l.duration} min`;
-if(mode==='walking')return `<div class="step walk" style="--c:#bbb"><time>${hm(l.departureTime)}</time><div><b>Marcher ${dur}</b>${l.distance?` · ${Math.round(l.distance)} m`:''}<p>jusqu'à ${last?esc(endName):stn(l.arrivalPoint.commonName)}</p></div></div>`;
+if(mode==='walking')return `<div class="step walk" style="--c:#bbb"><time>${hm(l.departureTime)}</time><div><b>Marcher ${mins(l.duration)}</b>${l.distance?` · ${dist(l.distance)}`:''}<p>jusqu'à ${last?esc(endName):stn(l.arrivalPoint.commonName)}</p>${l.steps?`<details><summary>Voir le chemin</summary><ul>${l.steps.map(s=>`<li>${esc(s.t)} · ${dist(s.m)}</li>`).join('')}</ul></details><p><small>Itinéraire © OpenStreetMap, serveur FOSSGIS · <a href="https://www.openstreetmap.org/fixthemap">corriger la carte</a></small></p>`:''}</div></div>`;
 const o=(l.routeOptions||[])[0]||{},line=(o.lineIdentifier||{}).name||o.name||'',m=MODES[mode]||['Transport','#555'],c=LINES[line.toLowerCase()]||m[1];
 const dir=(o.directions||[]).map(stn).join(' ou ');const stops=((l.path||{}).stopPoints||[]).map(s=>stn(s.name));
 const plat=l.departurePoint.platformName;
@@ -168,17 +168,31 @@ ${l.isDisrupted?'<p class="warn">⚠ Perturbation signalée : vérifiez sur plac
 function pick(i){const j=journeys[i];line.clearLayers();const all=[];
 j.legs.forEach(l=>{let pts=[];try{pts=JSON.parse(l.path.lineString)}catch(e){}if(!pts.length)return;const walk=(l.mode.id||l.mode.name)==='walking',o=(l.routeOptions||[])[0]||{},nm=((o.lineIdentifier||{}).name||'').toLowerCase();
 L.polyline(pts,{color:walk?'#555':LINES[nm]||(MODES[l.mode.id||l.mode.name]||[0,'#555'])[1],weight:5,dashArray:walk?'4 8':null}).addTo(line);all.push(...pts)});
-const opts=journeys.map((x,k)=>`<button class="${k===i?'go':''}" onclick="pick(${k})">${x.duration} min · ${hm(x.arrivalDateTime)}</button>`).join('');
-$('res').innerHTML=`<div>${opts}</div><p><b>${j.duration} min</b> · départ ${hm(j.startDateTime)}, arrivée ${hm(j.arrivalDateTime)} (heure de Londres)</p>${j.legs.map((l,k)=>legHTML(l,k===j.legs.length-1)).join('')}<div class="step end" style="--c:#111"><time>${hm(j.arrivalDateTime)}</time><div><b>${esc(endName)}</b></div></div><button onclick="showLine()">Voir sur la carte</button>`;
+const opts=journeys.map((x,k)=>`<button class="${k===i?'go':''}" onclick="pick(${k})">${mins(x.duration)} · ${hm(x.arrivalDateTime)}</button>`).join('');
+$('res').innerHTML=`<div>${opts}</div><p><b>${mins(j.duration)}</b> · départ ${hm(j.startDateTime)}, arrivée ${hm(j.arrivalDateTime)} (heure de Londres)</p>${j.legs.map((l,k)=>legHTML(l,k===j.legs.length-1)).join('')}<div class="step end" style="--c:#111"><time>${hm(j.arrivalDateTime)}</time><div><b>${esc(endName)}</b></div></div><button onclick="showLine()">Voir sur la carte</button>`;
 routePts=all}
 let routePts=[];
 function showLine(){tab('map');setTimeout(()=>{if(routePts.length)map.fitBounds(routePts,{padding:[30,30]})},50)}
+const lt=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London',dateStyle:'short',timeStyle:'medium'}).format(ms).replace(' ','T');
+const dist=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const mins=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
+function turn(s){const m=s.maneuver,t=m.type,d=m.modifier||'',rue=s.name?' sur '+s.name:'';
+if(t==='arrive')return '';if(t==='depart')return 'Partez'+rue;if(t.includes('roundabout')||t==='rotary')return 'Au rond-point, continuez'+rue;
+const x={left:'Tournez à gauche',right:'Tournez à droite','slight left':'Prenez légèrement à gauche','slight right':'Prenez légèrement à droite','sharp left':'Tournez franchement à gauche','sharp right':'Tournez franchement à droite',uturn:'Faites demi-tour',straight:'Continuez tout droit'}[d]||'Continuez';return x+rue}
+async function walk(a,b){const p=x=>x[1]+','+x[0];
+const r=await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${p(a)};${p(b)}?overview=full&geometries=geojson&steps=true`);if(!r.ok)throw 0;
+const x=(await r.json()).routes[0],now=Date.now(),end=now+x.duration*1000,d=Math.max(1,Math.round(x.duration/60));
+const steps=x.legs[0].steps.map(s=>({t:turn(s),m:s.distance})).filter(s=>s.t&&s.m>=5);
+return [{duration:d,startDateTime:lt(now),arrivalDateTime:lt(end),legs:[{mode:{id:'walking'},duration:d,distance:x.distance,departureTime:lt(now),arrivalPoint:{commonName:''},steps,
+path:{lineString:JSON.stringify(x.geometry.coordinates.map(c=>[c[1],c[0]]))}}]}]}
 async function route(kind){const res=$('res');res.innerHTML='<p>Calcul…</p>';line.clearLayers();let a;
 try{a=$('from').value==='me'?await here():stops[$('from').value].ll}catch(e){res.innerHTML='<p>Position indisponible : autorisez la localisation ou choisissez un lieu de départ.</p>';return}
 const to=stops[$('to').value];endName=to.label;
 $('saved').textContent='';
-try{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${to.ll}`+(kind==='walking'?'?mode=walking':''));if(!r.ok)throw 0;
-journeys=(await r.json()).journeys.slice(0,3);if(!journeys.length)throw 0;pick(0);
+if(Array.isArray(a)&&Array.isArray(to.ll)&&km(a,to.ll)>80){res.innerHTML=`<p>Le départ est à environ ${Math.round(km(a,to.ll))} km de l'arrivée : trop loin pour un trajet. Choisissez un lieu de départ à Londres dans la liste.</p>`;return}
+try{if(kind==='walking'){if(!Array.isArray(to.ll)||!Array.isArray(a))throw 0;journeys=await walk(a,to.ll)}
+else{const r=await fetch(`https://api.tfl.gov.uk/Journey/JourneyResults/${a}/to/${to.ll}`);if(!r.ok)throw 0;journeys=(await r.json()).journeys.slice(0,3)}
+if(!journeys.length)throw 0;pick(0);
 const t=store.get('trips',[]).filter(x=>!(x.kind===kind&&x.to===to.label&&km(x.a,a)<.4));t.unshift({kind,to:to.label,a,at:Date.now(),journeys});store.set('trips',t.slice(0,30));
 $('saved').textContent='✓ Enregistré pour le relire sans connexion'}
 catch(e){const s=store.get('trips',[]).find(x=>x.kind===kind&&x.to===to.label&&km(x.a,a)<.4);
